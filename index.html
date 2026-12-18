@@ -2,130 +2,144 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>THE BOSS BARBER</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#080808;color:#eee;font-family:Arial,sans-serif;padding:20px}
-main{max-width:650px;margin:25px auto;background:#151515;border:1px solid #555;border-radius:18px;padding:24px}
-h1{text-align:center;letter-spacing:3px}
-.blue{color:#65baff}
-.line{width:65px;height:3px;background:#65baff;margin:18px auto}
-input{width:100%;padding:14px;margin:8px 0;background:#080808;border:1px solid #555;border-radius:8px;color:white;font-size:16px}
-button{width:100%;padding:14px;margin:8px 0;border:0;border-radius:8px;background:#ccc;color:#111;font-weight:bold}
-.card{background:#080808;border:1px solid #444;border-radius:12px;padding:16px;margin-top:15px}
+body{margin:0;background:#090909;color:white;font-family:Arial,sans-serif;padding:25px}
+.container{max-width:420px;margin:35px auto;background:#151515;padding:25px;border:1px solid #777;border-radius:15px}
+h1{text-align:center;letter-spacing:3px;color:#d5d5d5}
+h2{text-align:center;font-size:19px}
+input,button{width:100%;padding:14px;margin:8px 0;border-radius:7px}
+input{background:#252525;border:1px solid #555;color:white}
+button{background:#c5c5c5;color:black;border:0;font-weight:bold}
+.secondary{background:#333;color:white}
 .hidden{display:none}
-#status{color:#65baff;text-align:center;overflow-wrap:anywhere}
+.message{text-align:center;color:#ddd;font-size:14px}
 </style>
 </head>
 <body>
-<main>
-<h1>THE <span class="blue">BOSS</span></h1>
-<h2 style="text-align:center">BARBER</h2>
-<div class="line"></div>
+<div class="container">
+<h1>THE BOSS</h1>
+<h2>BARBER</h2>
 
 <section id="login">
-<p>Inicia sesión en tu cuenta</p>
+<h2>Iniciar sesión</h2>
 <input id="email" type="email" placeholder="Correo electrónico">
 <input id="password" type="password" placeholder="Contraseña">
-<button id="loginBtn">INICIAR SESIÓN</button>
+<button id="loginBtn">ENTRAR</button>
+<button class="secondary" id="showRegister">CREAR CUENTA</button>
 </section>
 
-<section id="admin" class="hidden">
-<h2>Panel de administrador</h2>
-<p>Sesión de administrador activa.</p>
-
-<div class="card">
-<h3>Registrar cliente</h3>
+<section id="register" class="hidden">
+<h2>Registro de clientes</h2>
 <input id="name" placeholder="Nombre completo">
 <input id="phone" type="tel" placeholder="Número de teléfono">
-<button id="registerBtn">REGISTRAR CLIENTE</button>
-</div>
-
-<div class="card">
-<h3>Buscar cliente</h3>
-<input id="search" placeholder="Nombre o teléfono">
-<button id="searchBtn">BUSCAR</button>
-<div id="results"></div>
-</div>
-
-<button id="logoutBtn">CERRAR SESIÓN</button>
+<input id="newEmail" type="email" placeholder="Correo electrónico">
+<input id="newPassword" type="password" placeholder="Contraseña">
+<button id="registerBtn">REGISTRARME</button>
+<button class="secondary" id="backLogin">VOLVER</button>
 </section>
 
-<p id="status">Sistema de fidelidad</p>
-</main>
+<section id="dashboard" class="hidden">
+<h2>Bienvenido</h2>
+<p id="welcome" class="message"></p>
+<p id="status" class="message"></p>
+<button class="secondary" id="logoutBtn">CERRAR SESIÓN</button>
+</section>
 
-<script type="module">
-import { supabase } from './supabase.js';
+<p id="message" class="message"></p>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://gbgvotppiusbgknqicoq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_n1ruve3VqEOISeSqse7LQQ_4f7n8Tmr';
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 const $ = id => document.getElementById(id);
-let currentSession = null;
+const msg = text => $('message').textContent = text;
 
-async function showSession(session){
- currentSession=session;
- $('login').classList.toggle('hidden',!!session);
- $('admin').classList.add('hidden');
- if(!session)return;
-
- const {data:isAdmin,error}=await supabase.rpc('is_admin');
- if(error || !isAdmin){
-  $('status').textContent='Acceso no autorizado.';
-  await supabase.auth.signOut();
-  return;
- }
- $('admin').classList.remove('hidden');
- $('status').textContent='Administrador verificado.';
+function show(section){
+['login','register','dashboard'].forEach(id =>
+$(id).classList.toggle('hidden',id!==section));
+msg('');
 }
 
-$('loginBtn').onclick=async()=>{
- $('status').textContent='Comprobando acceso...';
- const {data,error}=await supabase.auth.signInWithPassword({
-  email:$('email').value.trim(),
-  password:$('password').value
- });
- if(error){$('status').textContent='No se pudo iniciar sesión.';return;}
- await showSession(data.session);
+$('showRegister').onclick=()=>show('register');
+$('backLogin').onclick=()=>show('login');
+
+$('registerBtn').onclick=async()=>{
+const name=$('name').value.trim();
+const phone=$('phone').value.trim();
+const email=$('newEmail').value.trim();
+const password=$('newPassword').value;
+
+if(!name||!phone||!email||!password){
+msg('Completa todos los campos.');
+return;
+}
+if(password.length<8){
+msg('La contraseña debe tener al menos 8 caracteres.');
+return;
+}
+
+msg('Creando cuenta...');
+
+const {data,error}=await db.auth.signUp({email,password});
+
+if(error){msg(error.message);return;}
+
+const user=data.user;
+if(!user){msg('Revisa tu correo para confirmar tu cuenta.');return;}
+
+const {error:profileError}=await db.from('customers').insert({
+auth_user_id:user.id,
+full_name:name,
+phone:phone
+});
+
+if(profileError){
+msg('Cuenta creada, pero falta completar el perfil. Contacta al administrador.');
+return;
+}
+
+msg('Cuenta creada. Revisa tu correo si necesitas confirmar tu registro.');
+show('login');
 };
+
+$('loginBtn').onclick=async()=>{
+const email=$('email').value.trim();
+const password=$('password').value;
+msg('Iniciando sesión...');
+
+const {error}=await db.auth.signInWithPassword({email,password});
+if(error){msg(error.message);return;}
+await updateSession();
+};
+
+async function updateSession(){
+const {data:{user}}=await db.auth.getUser();
+if(!user){show('login');return;}
+
+show('dashboard');
+$('welcome').textContent='Sesión iniciada: '+user.email;
+
+const {data:admin}=await db.rpc('is_admin');
+$('status').textContent=admin?'Sesión de administrador activa':'Sesión de cliente activa';
+}
 
 $('logoutBtn').onclick=async()=>{
- await supabase.auth.signOut();
- $('status').textContent='Sesión cerrada.';
- await showSession(null);
+await db.auth.signOut();
+show('login');
 };
 
-$('registerBtn').onclick=()=>{
- $('status').textContent='El registro seguro de clientes todavía está pendiente de configurar.';
-};
+db.auth.onAuthStateChange((event,session)=>{
+if(event==='SIGNED_OUT')show('login');
+});
 
-$('searchBtn').onclick=async()=>{
- const term=$('search').value.trim();
- if(!term){$('status').textContent='Escribe un nombre o teléfono.';return;}
- $('status').textContent='Buscando...';
- const {data,error}=await supabase
-  .from('customers')
-  .select('id,full_name,phone,active')
-  .or(`full_name.ilike.%${term}%,phone.ilike.%${term}%`)
-  .limit(20);
-
- if(error){$('status').textContent='No se pudo realizar la búsqueda.';return;}
- $('results').replaceChildren();
- if(!data.length){$('results').textContent='No se encontraron clientes.';return;}
-
- for(const customer of data){
-  const card=document.createElement('div');
-  card.className='card';
-  const name=document.createElement('strong');
-  name.textContent=customer.full_name;
-  const phone=document.createElement('p');
-  phone.textContent=customer.phone;
-  const state=document.createElement('p');
-  state.textContent=customer.active?'Cliente activo':'Cliente inactivo';
-  card.append(name,phone,state);
-  $('results').append(card);
- }
-};
-
-const {data:{session}}=await supabase.auth.getSession();
-await showSession(session);
+updateSession();
 </script>
 </body>
 </html>
