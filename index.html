@@ -1,79 +1,123 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>THE BOSS BARBER</title>
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;
-  background:#080808;
-  color:#eee;
-  font-family:Arial,sans-serif;
-  min-height:100vh;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  padding:20px;
-}
-main{
-  width:100%;
-  max-width:420px;
-  text-align:center;
-  border:1px solid #444;
-  border-radius:18px;
-  padding:30px 22px;
-  background:linear-gradient(145deg,#171717,#080808);
-}
-.logo{
-  font-size:38px;
-  color:#d6d6d6;
-  font-weight:900;
-  letter-spacing:3px;
-}
-.blue{color:#64baff}
-.line{
-  width:70px;
-  height:3px;
-  background:#64baff;
-  margin:18px auto;
-}
-h2{letter-spacing:2px}
-p{color:#aaa;line-height:1.5}
-input{
-  width:100%;
-  padding:14px;
-  margin:9px 0;
-  border-radius:8px;
-  border:1px solid #555;
-  background:#111;
-  color:white;
-  font-size:16px;
-}
-button{
-  width:100%;
-  padding:14px;
-  margin-top:14px;
-  border:0;
-  border-radius:8px;
-  background:#c9c9c9;
-  color:#080808;
-  font-size:15px;
-  font-weight:bold;
-}
-footer{margin-top:28px;color:#666;font-size:11px}
+body{margin:0;background:#080808;color:#eee;font-family:Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}
+main{width:100%;max-width:420px;background:#151515;border:1px solid #555;border-radius:18px;padding:28px;text-align:center}
+h1{font-size:32px;letter-spacing:3px;margin-bottom:4px}
+.blue{color:#65baff}
+.line{width:65px;height:3px;background:#65baff;margin:18px auto}
+p{color:#aaa}
+input{width:100%;padding:14px;margin:9px 0;background:#080808;border:1px solid #555;border-radius:8px;color:white;font-size:16px}
+button{width:100%;padding:14px;margin-top:12px;border:0;border-radius:8px;background:#ccc;color:#111;font-weight:bold;font-size:15px}
+#status{font-size:14px;overflow-wrap:anywhere}
+.hidden{display:none}
 </style>
 </head>
 <body>
 <main>
-  <div class="logo">THE <span class="blue">BOSS</span></div>
-  <h2>BARBER</h2>
-  <div class="line"></div>
-  <p>Tu estilo. Tu presencia. Tus recompensas.</p>
-  <h2>BIENVENIDO</h2>
-  <p>Próximamente podrás consultar tus puntos y recompensas.</p>
-  <footer>THE BOSS BARBER · SISTEMA DE FIDELIDAD</footer>
+<h1>THE <span class="blue">BOSS</span></h1>
+<h2>BARBER</h2>
+<div class="line"></div>
+<section id="login">
+<p>Inicia sesión en tu cuenta</p>
+<input id="email" type="email" placeholder="Correo electrónico">
+<input id="password" type="password" placeholder="Contraseña">
+<button id="loginBtn">INICIAR SESIÓN</button>
+</section>
+<section id="account" class="hidden">
+<h2 id="welcome">Bienvenido</h2>
+<p id="details"></p>
+<button id="logoutBtn">CERRAR SESIÓN</button>
+</section>
+<p id="status">Sistema de fidelidad</p>
 </main>
+<script type="module">
+import { supabase } from './supabase.js';
+
+const $ = id => document.getElementById(id);
+const status = $('status');
+
+async function showSession(session){
+  if(!session){
+    $('login').classList.remove('hidden');
+    $('account').classList.add('hidden');
+    return;
+  }
+
+  $('login').classList.add('hidden');
+  $('account').classList.remove('hidden');
+  $('welcome').textContent = 'Bienvenido';
+  $('details').textContent = 'Comprobando tu cuenta...';
+
+  const {data:isAdmin,error:adminError} =
+    await supabase.rpc('is_admin');
+
+  if(adminError){
+    $('details').textContent = 'No se pudo verificar el acceso.';
+    return;
+  }
+
+  if(isAdmin){
+    $('welcome').textContent = 'THE BOSS BARBER';
+    $('details').textContent = 'Sesión de administrador activa.';
+    return;
+  }
+
+  const {data:customer,error} = await supabase
+    .from('customers')
+    .select('id,full_name')
+    .eq('auth_user_id',session.user.id)
+    .maybeSingle();
+
+  if(error || !customer){
+    $('details').textContent =
+      'Tu cuenta todavía no está vinculada a un cliente.';
+    return;
+  }
+
+  $('welcome').textContent = customer.full_name;
+
+  const {data:card} = await supabase
+    .from('loyalty_cards')
+    .select('cuts_count,reward_available')
+    .eq('customer_id',customer.id)
+    .maybeSingle();
+
+  $('details').textContent = card
+    ? `Cortes: ${card.cuts_count} de 10. Premio disponible: ${card.reward_available ? 'Sí' : 'No'}.`
+    : 'Todavía no tienes una tarjeta.';
+}
+
+$('loginBtn').addEventListener('click',async()=>{
+  status.textContent='Comprobando acceso...';
+  const {data,error}=await supabase.auth.signInWithPassword({
+    email:$('email').value.trim(),
+    password:$('password').value
+  });
+
+  if(error){
+    status.textContent='No se pudo iniciar sesión. Revisa tus datos.';
+    return;
+  }
+
+  status.textContent='Sesión iniciada.';
+  await showSession(data.session);
+});
+
+$('logoutBtn').addEventListener('click',async()=>{
+  await supabase.auth.signOut();
+  status.textContent='Sesión cerrada.';
+  await showSession(null);
+});
+
+const {data:{session}}=await supabase.auth.getSession();
+await showSession(session);
+</script>
 </body>
 </html>
